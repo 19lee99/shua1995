@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>如果那天你上了飛機 · 互動問答遊戲</title>
 <meta name="description" content="五個選擇，一段練習生到出道的旅程。有夢想沒夢想，你們都是完整的人。">
-<meta name="theme-color" content="#0a0d2e">
+<meta name="theme-color" content="#0b0d12">
 <!-- 字體：Huninn 粉圓（繁體圓體，Google Fonts，免費可商用） -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,57 +50,41 @@ body{
   overflow:hidden;
   isolation:isolate;
   color:#fff;
-  background:radial-gradient(90% 55% at 50% 0%,#3c43c2 0%,var(--bg) 62%,var(--bg-deep) 100%);
+  background:#0b0d12;   /* 背景圖還沒載入時的底色 */
 }
 @media (min-aspect-ratio:5/8){
   .frame{border-radius:24px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
 }
-/* 節目舞台的放射光束 */
-.frame::before{
-  content:"";position:absolute;inset:-30%;z-index:0;pointer-events:none;
-  background:repeating-conic-gradient(from 0deg at 50% 40%,rgba(255,255,255,.06) 0 7.5deg,transparent 7.5deg 15deg);
-  -webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0,transparent 68%);
-  mask-image:radial-gradient(circle at 50% 40%,#000 0,transparent 68%);
+/* ───────── 背景圖（兩層交叉淡入；換背景時不會突然跳掉） ───────── */
+.bg{position:absolute;inset:0;z-index:0;pointer-events:none}
+.bg>div{
+  position:absolute;inset:0;
+  background:center/cover no-repeat;
+  opacity:0;transition:opacity var(--fade) ease;
+}
+.bg>div.on{opacity:1}
+
+/* ───────── 設計稿圖層：每張圖都是 1080×1920 的完整畫布，疊起來位置就對了 ───────── */
+.layer{
+  position:absolute;inset:0;width:100%;height:100%;
+  display:block;pointer-events:none;
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
+}
+.sr-only{
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
 }
 
-/* ───────── 上方進度（HUD）：第 N / 5 題＋飛行航線 ───────── */
-.trip{
-  position:absolute;left:0;right:0;top:0;z-index:4;
-  height:19cqw;padding:5cqw 7cqw 0;
+/* 頂部名稱：所有畫面都顯示 */
+.name-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+
+/* 進度線＋星星：影片 / 題目 / 故事畫面才顯示；星星會沿著進度線跑到每題的位置 */
+.hud{
+  position:absolute;inset:0;z-index:4;pointer-events:none;
   opacity:0;transition:opacity var(--fade) ease;
-  pointer-events:none;
 }
-.trip.show{opacity:1}
-.trip-label{
-  font-size:3.8cqw;margin-bottom:1.4cqw;
-  font-variant-numeric:tabular-nums;
-  text-shadow:0 .3cqw 1cqw rgba(0,0,0,.4);
-}
-.track{position:relative;height:8cqw;margin:0 4cqw}
-.rail{position:absolute;left:0;right:0;top:calc(50% - .3cqw);border-top:.6cqw dashed var(--rail)}
-.rail-done{
-  position:absolute;left:0;top:calc(50% - .35cqw);
-  height:.7cqw;width:0;border-radius:1cqw;background:var(--gold);
-  transition:width .9s cubic-bezier(.5,0,.2,1);
-}
-.stop{
-  position:absolute;top:50%;
-  width:2.8cqw;height:2.8cqw;border-radius:50%;
-  background:var(--bg);border:.6cqw solid var(--rail);
-  transform:translate(-50%,-50%);
-  transition:background .4s ease,border-color .4s ease;
-}
-.stop.reached{background:var(--gold);border-color:var(--gold)}
-.plane{
-  position:absolute;top:50%;left:0;
-  width:8cqw;height:8cqw;border-radius:50%;
-  display:grid;place-items:center;
-  background:var(--bg-deep);color:var(--gold);
-  box-shadow:0 0 0 .5cqw rgba(255,255,255,.22);
-  transform:translate(-50%,-50%);
-  transition:left .9s cubic-bezier(.5,0,.2,1);
-}
-.plane svg{width:5cqw;height:5cqw;fill:currentColor;transform:rotate(90deg)}
+.hud.show{opacity:1}
+.hud-star{transition:transform .9s cubic-bezier(.5,0,.2,1)}
 
 /* ───────── 畫面切換（淡入淡出） ───────── */
 .stages{
@@ -189,11 +173,24 @@ body{
   background:rgba(255,255,255,.2);color:#fff;--btn-shadow:rgba(0,0,0,.28);
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
 }
-.answers{gap:4.5cqw}
-.answers .btn{min-height:18cqw;font-size:6cqw}
-.answers.picked .btn{opacity:.4}
-.answers.picked .btn.is-picked{opacity:1;background:var(--gold);color:var(--gold-ink);--btn-shadow:var(--gold-deep)}
 @media (hover:hover){.btn-white:hover{background:#f1f3ff}}
+
+/* ───────── 題目畫面（圖片版）：情境文字、YES、NO 都是你設計的圖 ───────── */
+.canvas{position:absolute;inset:0}
+.answers{position:absolute;inset:0}
+/* 看不見的按鈕：只負責接住點擊，位置對準設計稿的 YES / NO 虛線框（位置在 HIT 設定） */
+.hit{
+  position:absolute;z-index:1;
+  appearance:none;-webkit-appearance:none;
+  background:transparent;border:0;padding:0;border-radius:3cqw;
+  cursor:pointer;touch-action:manipulation;
+}
+.hit:focus-visible{outline:.8cqw solid #fff;outline-offset:1cqw}
+.choice-img{transition:transform .12s ease,opacity .25s ease,filter .2s ease}
+.hit:active + .choice-img{transform:scale(.97);opacity:.7}              /* 按下去：略縮小、變暗 */
+@media (hover:hover){.hit:hover + .choice-img{filter:brightness(1.3)}}   /* 滑鼠移上去：變亮 */
+.answers.picked .choice-img{opacity:.3}                                   /* 選完：沒選的淡掉 */
+.answers.picked .choice-img.is-picked{opacity:1;transform:none;filter:none}
 
 /* ───────── 影片：整個 9:16 畫面滿版，看不到 YouTube 介面 ───────── */
 .video-layer{
@@ -255,13 +252,16 @@ body{
 
 @media (prefers-reduced-motion:reduce){
   :root{--fade:1ms}
-  .plane,.rail-done,.stop,.btn,.video-bar{transition:none}
+  .hud-star,.choice-img,.btn,.video-bar{transition:none}
   .video-layer[data-loading="true"]::after{animation-duration:2.4s}
 }
 </style>
 </head>
 <body>
 <div class="frame" id="frame">
+
+  <!-- 背景圖（兩層交叉淡入） -->
+  <div class="bg" aria-hidden="true"><div id="bgA"></div><div id="bgB"></div></div>
 
   <!-- 影片層：整個畫面滿版播放 -->
   <div class="video-layer" id="videoLayer" data-loading="true" data-veil="on">
@@ -280,17 +280,16 @@ body{
     <p class="video-msg" id="videoMsg"></p>
   </div>
 
-  <!-- 進度：第 N / 5 題（飛機沿航線前進） -->
-  <header class="trip" id="trip">
-    <p class="trip-label" id="tripLabel" aria-live="polite">第 1 / 5 題</p>
-    <div class="track" id="track" role="progressbar" aria-label="題目進度" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
-      <div class="rail"></div>
-      <div class="rail-done" id="railDone"></div>
-      <div class="plane" id="plane">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
-      </div>
+  <!-- 頂部名稱（所有畫面都顯示） -->
+  <img class="layer name-layer" id="nameImg" alt="少年的夢 | @llan_shua" decoding="async">
+
+  <!-- 進度線＋星星：星星會跑到目前是第幾題 -->
+  <div class="hud" id="hud">
+    <div role="progressbar" aria-label="題目進度" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="第 1 / 5 題" id="progress">
+      <img class="layer" id="lineImg" alt="" aria-hidden="true" decoding="async">
+      <img class="layer hud-star" id="starImg" alt="" aria-hidden="true" decoding="async">
     </div>
-  </header>
+  </div>
 
   <main class="stages">
 
@@ -316,17 +315,17 @@ body{
       </div>
     </section>
 
-    <!-- 問題 -->
+    <!-- 問題（圖片版） -->
     <section class="stage" id="stage-question">
-      <div class="body">
-        <div class="panel">
-          <span class="q-badge" id="qBadge">Q1</span>
-          <h2 class="question" id="qText" tabindex="-1"></h2>
+      <h2 class="sr-only" id="qText" tabindex="-1"></h2>
+      <div class="canvas">
+        <img class="layer" id="qScene" alt="" aria-hidden="true" decoding="async">
+        <div class="answers" id="answers">
+          <button class="hit" id="btnYes" type="button" aria-label="Yes"></button>
+          <img class="layer choice-img" id="qYes" alt="" aria-hidden="true" decoding="async">
+          <button class="hit" id="btnNo" type="button" aria-label="No"></button>
+          <img class="layer choice-img" id="qNo" alt="" aria-hidden="true" decoding="async">
         </div>
-      </div>
-      <div class="actions answers" id="answers">
-        <button class="btn btn-white" id="btnYes" type="button">Yes</button>
-        <button class="btn btn-white" id="btnNo" type="button">No</button>
       </div>
     </section>
 
@@ -374,57 +373,99 @@ body{
 const VIDEO = { url: 'https://www.youtube.com/shorts/mzCIC-BvVwU' };
 
 
-/* 每一題共有 3 個影片位置：
-   video      → 題目出現前播放
-   yes.video  → 選 Yes 之後、故事頁之前播放
-   no.video   → 選 No 之後、故事頁之前播放
-   目前全部都是同一支範例影片，之後把各處的 VIDEO 換成 { url: '你的連結' } 即可。
-   某一處不想要影片，就把那一行的 video 刪掉。 */
+/* ── 設計稿圖片 ──
+   所有圖片都放在 assets 資料夾，檔名固定，之後換圖只要「用同樣的檔名覆蓋」就好：
+     bg-all.jpg                      背景（所有畫面共用，1080×1920）
+     name.png                        頂部名稱（1080×1920 透明畫布）
+     progress-line.png               進度線（1080×1920 透明畫布）
+     progress-star.png               星星（1080×1920 透明畫布，星星畫在第 1 題的位置）
+     q1-scene.png … q5-scene.png     每題的情境文字（1080×1920 透明畫布）
+     q1-yes.png … q5-yes.png         每題的 YES 框（1080×1920 透明畫布）
+     q1-no.png … q5-no.png           每題的 NO 框（1080×1920 透明畫布）
+   ※ 圖是整張畫布，所以位置由你的設計稿決定，程式不會移動它們（只有星星會移動）。
+   ※ 如果 YES / NO 框的位置或大小改了，要同步改下面的 HIT。
+   ※ alt 是給視障朋友的朗讀文字，換圖時順手更新即可（不更新也不影響畫面）。 */
+
+const DESIGN_W = 1080, DESIGN_H = 1920;          // 設計稿畫布大小
+
+// 可點擊範圍（單位：設計稿像素）：對準 YES / NO 的虛線框
+const HIT = {
+  yes: { x: 165, y: 1348, w: 776, h: 193 },
+  no:  { x: 165, y: 1597, w: 776, h: 193 }
+};
+
+// 星星：progress-star.png 裡星星中心點的 x 位置
+const STAR_BASE_X = 85.5;
+
+const A = 'assets/';
 const CONFIG = {
-  title: '如果那天...\n你上了飛機',
-  subtitle: '如果你是Joshua，你會怎麼選擇呢。',
-  clearTitle: '最後想跟你說',
+  title: '如果那天\n你上了飛機',
+  subtitle: '五個選擇，一段練習生到出道的旅程。',
+  clearTitle: '恭喜通關',
   ending: '有夢想沒夢想，\n你們都是完整的人。',
 
+  // 預設背景。之後想讓某一題換背景，在那一題加 bg: A + 'bg-q2.jpg' 就好
+  bg: A + 'bg-all.jpg',
+  name: A + 'name.png',
+  line: A + 'progress-line.png',
+  star: A + 'progress-star.png',
+
+  /* 每一題共有 3 個影片位置：
+     video      → 題目出現前播放
+     yes.video  → 選 Yes 之後、故事頁之前播放
+     no.video   → 選 No 之後、故事頁之前播放
+     目前全部都是同一支範例影片，之後把各處的 VIDEO 換成 { url: '你的連結' } 即可。
+     某一處不想要影片，就把那一行的 video 刪掉。
+     starX：這一題星星要停在進度線的哪個 x 位置（設計稿像素） */
   questions: [
     {
-      video: VIDEO, // ← Q1 前的影片
-      q: '有星探找到你，說想找你去韓國當練習生出道，你會去嗎？',
-      yes: { video: VIDEO, // ← Q1 選 Yes 之後的影片
+      video: VIDEO, starX: 85,                                   // ← Q1 前的影片
+      scene: { img: A + 'q1-scene.png', alt: '??歲的你 in 美國街道：我看著手上的名片，想了一想....' },
+      yes: { img: A + 'q1-yes.png', alt: '一直都很想去韓國吃正宗的辣炒年糕，反正也不用付機票錢，去一趟好像也不吃虧',
+             video: VIDEO, // ← Q1 選 Yes 之後的影片
              story: '想著免費的機票和沒去過的韓國，雖然沒有關注kpop，但還是想去，於是踏上前往韓國的旅程...' },
-      no:  { video: VIDEO, // ← Q1 選 No 之後的影片
+      no:  { img: A + 'q1-no.png', alt: '雖然對音樂也很有興趣，但我完全不懂Kpop偶像，還是算了吧',
+             video: VIDEO, // ← Q1 選 No 之後的影片
              story: '雖然有免費機票很心動，自己對當偶像沒興趣，繼續認真讀書考大學。' }
     },
     {
-      video: VIDEO, // ← Q2 前的影片
-      q: '到了小綠屋這裡有好多你不認識的人，有些人甚至感覺特別難相處，你要繼續留在這裡練習嗎？',
-      yes: { video: VIDEO, // ← Q2 選 Yes 之後的影片
+      video: VIDEO, starX: 321,                                  // ← Q2 前的影片
+      scene: { img: A + 'q2-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：您好，我想過了，我決定....' },
+      yes: { img: A + 'q2-yes.png', alt: '我想留下來當練習生！',
+             video: VIDEO, // ← Q2 選 Yes 之後的影片
              story: '他們感覺都好有夢想，我繼續跟他們待在這也會這樣嗎？不如試試看吧...' },
-      no:  { video: VIDEO, // ← Q2 選 No 之後的影片
+      no:  { img: A + 'q2-no.png', alt: '我好像不太適合，謝謝你們的邀請',
+             video: VIDEO, // ← Q2 選 No 之後的影片
              story: '他們看起來好累好辛苦，而且不知道訓練多久才可以出道，這是一個沒有未來且黑暗的路，不然回美國吧...' }
     },
     {
-      video: VIDEO, // ← Q3 前的影片
-      q: '你練習好長時間了，真的要跟這群人一起出道嗎？',
-      yes: { video: VIDEO, // ← Q3 選 Yes 之後的影片
+      video: VIDEO, starX: 555.5,                                // ← Q3 前的影片
+      scene: { img: A + 'q3-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：「這次真的很快就有出道機會了，你們再堅持一下好嗎」' },
+      yes: { img: A + 'q3-yes.png', alt: '都努力這麼久了，現在回美國也只是回去讀書，再相信公司一次吧',
+             video: VIDEO, // ← Q3 選 Yes 之後的影片
              story: '都辛苦這麼久了，就該出道了對吧' },
-      no:  { video: VIDEO, // ← Q3 選 No 之後的影片
+      no:  { img: A + 'q3-no.png', alt: '再拖下去年紀也到了，好像真的沒有機會出道了，如果還想唸大學還是現在果斷放棄比較好',
+             video: VIDEO, // ← Q3 選 No 之後的影片
              story: '我們真的會紅嗎？還是回家過一般人的人生，現在從頭開始也來得及吧' }
     },
     {
-      video: VIDEO, // ← Q4 前的影片
-      q: '你們就這樣一起走了七年，累積了好一批粉絲，你想跟這群人繼續往下走嗎？',
-      yes: { video: VIDEO, // ← Q4 選 Yes 之後的影片
+      video: VIDEO, starX: 789,                                  // ← Q4 前的影片
+      scene: { img: A + 'q4-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：「Q444444 潘加油你會寫完的！」' },
+      yes: { img: A + 'q4-yes.png', alt: 'Q4444444的YESSSSSSSSS 先隨便打一個東西',
+             video: VIDEO, // ← Q4 選 Yes 之後的影片
              story: '我們其實做得還不錯吧，也捨不得成員跟克拉，我們就繼續往下走吧' },
-      no:  { video: VIDEO, // ← Q4 選 No 之後的影片
+      no:  { img: A + 'q4-no.png', alt: '我真的不知道打什麼 所以還是隨便打個東西',
+             video: VIDEO, // ← Q4 選 No 之後的影片
              story: '我還有其他事情想做，我選擇離開去其他公司自行發展' }
     },
     {
-      video: VIDEO, // ← Q5 前的影片
-      q: '又來到第二次續約了，你們又走出新高度了，這次也要續約嗎？',
-      yes: { video: VIDEO, // ← Q5 選 Yes 之後的影片
+      video: VIDEO, starX: 999,                                  // ← Q5 前的影片
+      scene: { img: A + 'q5-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：「Q55555 最後一個了啦」' },
+      yes: { img: A + 'q5-yes.png', alt: 'Q5555555的YESSSSSSSSS 啊哈哈哈哈哈哈耶你好啊',
+             video: VIDEO, // ← Q5 選 Yes 之後的影片
              story: '廢話！我們當然繼續往下走吧' },
-      no:  { video: VIDEO, // ← Q5 選 No 之後的影片
+      no:  { img: A + 'q5-no.png', alt: 'Q5的NOOOOOOOOOOOOOO 隨便打個東西給你',
+             video: VIDEO, // ← Q5 選 No 之後的影片
              story: '恩..我有自己的規劃了' }
     }
   ]
@@ -443,9 +484,11 @@ const stages = {
   story: $('#stage-story'), result: $('#stage-result')
 };
 const el = {
-  frame: $('#frame'), trip: $('#trip'), tripLabel: $('#tripLabel'), track: $('#track'),
-  railDone: $('#railDone'), plane: $('#plane'),
-  qText: $('#qText'), qBadge: $('#qBadge'), answers: $('#answers'), btnYes: $('#btnYes'), btnNo: $('#btnNo'),
+  frame: $('#frame'), hud: $('#hud'), progress: $('#progress'), star: $('#starImg'),
+  nameImg: $('#nameImg'), lineImg: $('#lineImg'),
+  bgA: $('#bgA'), bgB: $('#bgB'),
+  qText: $('#qText'), qScene: $('#qScene'), qYes: $('#qYes'), qNo: $('#qNo'),
+  answers: $('#answers'), btnYes: $('#btnYes'), btnNo: $('#btnNo'),
   chip: $('#chip'), storyBody: $('#storyBody'), storyText: $('#storyText'),
   clearTitle: $('#clearTitle'), ending: $('#endingText'),
   videoLayer: $('#videoLayer'), videoBar: $('#videoBar'), shield: $('#shield'), videoMsg: $('#videoMsg')
@@ -463,14 +506,17 @@ const TRIP_STAGES = ['video', 'question', 'story'];
 async function show(name, prepare) {
   if (busy) return;
   busy = true;
-  el.trip.classList.toggle('show', TRIP_STAGES.includes(name));
+  const inTrip = TRIP_STAGES.includes(name);
+  el.hud.classList.toggle('show', inTrip);
   el.frame.classList.toggle('mode-video', name === 'video');   // 影片層與舊畫面同時淡入／淡出
   if (current) {
     current.classList.remove('visible');
     await wait(FADE);
     current.classList.remove('active');
   }
+  if (!inTrip) setTrip(0, true);   // 進度線已淡出，星星趁看不到時瞬間回到起點
   if (prepare) prepare();
+  setBg(name === 'start' || name === 'result' ? CONFIG.bg : (CONFIG.questions[idx].bg || CONFIG.bg));
   const next = stages[name];
   next.classList.add('active');
   void next.offsetWidth;            // 讓瀏覽器先套用 display，淡入才會有動畫
@@ -482,25 +528,26 @@ async function show(name, prepare) {
   busy = false;
 }
 
-/* ---------- 進度（飛機航線） ---------- */
-const stops = [];
-function buildTrip() {
-  el.track.setAttribute('aria-valuemax', N);
-  for (let i = 0; i < N; i++) {
-    const s = document.createElement('span');
-    s.className = 'stop';
-    s.style.left = (N > 1 ? (i / (N - 1)) * 100 : 0) + '%';
-    el.track.insertBefore(s, el.plane);
-    stops.push(s);
-  }
+/* ---------- 背景（兩層交叉淡入） ---------- */
+let bgUrl = '', bgFront = null;
+function setBg(url) {
+  if (!url || url === bgUrl) return;
+  bgUrl = url;
+  const next = bgFront === el.bgA ? el.bgB : el.bgA;
+  next.style.backgroundImage = `url("${url}")`;
+  next.classList.add('on');
+  if (bgFront) bgFront.classList.remove('on');
+  bgFront = next;
 }
-function setTrip(i) {
-  const pct = N > 1 ? (i / (N - 1)) * 100 : 0;
-  el.tripLabel.textContent = `第 ${i + 1} / ${N} 題`;
-  el.plane.style.left = pct + '%';
-  el.railDone.style.width = pct + '%';
-  stops.forEach((s, j) => s.classList.toggle('reached', j <= i));
-  el.track.setAttribute('aria-valuenow', i + 1);
+
+/* ---------- 進度：星星跑到這一題的位置 ---------- */
+function setTrip(i, instant) {
+  const dx = CONFIG.questions[i].starX - STAR_BASE_X;
+  if (instant) el.star.style.transition = 'none';
+  el.star.style.transform = `translateX(${(dx / DESIGN_W * 100).toFixed(4)}%)`;
+  if (instant) { void el.star.offsetWidth; el.star.style.transition = ''; }
+  el.progress.setAttribute('aria-valuenow', i + 1);
+  el.progress.setAttribute('aria-valuetext', `第 ${i + 1} / ${N} 題`);
 }
 
 /* ---------- 流程 ---------- */
@@ -517,11 +564,16 @@ function beginQuestion(i) {
   }
 }
 function renderQuestion(i) {
-  el.qText.textContent = CONFIG.questions[i].q;
-  el.qBadge.textContent = 'Q' + (i + 1);
+  const q = CONFIG.questions[i];
+  el.qScene.src = q.scene.img;
+  el.qYes.src = q.yes.img;
+  el.qNo.src = q.no.img;
+  el.qText.textContent = q.scene.alt;                         // 給朗讀軟體用，畫面上看不到
+  el.btnYes.setAttribute('aria-label', 'Yes：' + q.yes.alt);
+  el.btnNo.setAttribute('aria-label', 'No：' + q.no.alt);
   el.answers.classList.remove('picked');
-  el.btnYes.classList.remove('is-picked');
-  el.btnNo.classList.remove('is-picked');
+  el.qYes.classList.remove('is-picked');
+  el.qNo.classList.remove('is-picked');
 }
 function renderStory(i, choice) {
   el.storyBody.dataset.choice = choice;
@@ -531,8 +583,8 @@ function renderStory(i, choice) {
 function answer(choice) {
   if (busy) return;
   lastChoice = choice;
-  el.answers.classList.add('picked');                 // 選中的按鈕變金色，淡出時還看得到
-  (choice === 'yes' ? el.btnYes : el.btnNo).classList.add('is-picked');
+  el.answers.classList.add('picked');                 // 選中的維持清楚，沒選的淡掉
+  (choice === 'yes' ? el.qYes : el.qNo).classList.add('is-picked');
   const branch = CONFIG.questions[idx][choice];
   if (branch.video) {
     // 選完馬上播放這一題的「選擇影片」，播完或略過後才進入故事頁
@@ -746,15 +798,43 @@ $('#unmuteBtn').addEventListener('click', () => {
 function preloadFont() {
   if (!document.fonts || !document.fonts.load) return;
   const strs = [CONFIG.title, CONFIG.subtitle, CONFIG.clearTitle, CONFIG.ending,
-    'Yes No Q0123456789 第 / 題 開始 略過影片 繼續 重新選擇 你選了 點一下開啟聲音'];
-  CONFIG.questions.forEach((q) => strs.push(q.q, q.yes.story, q.no.story));
+    'Yes No 開始 略過影片 繼續 重新選擇 你選了 點一下開啟聲音'];
+  CONFIG.questions.forEach((q) => strs.push(q.yes.story, q.no.story));
   document.fonts.load('400 1em "Huninn"', strs.join('')).catch(() => {});
+}
+
+/* ---------- 預先載入圖片：全部加起來不到 1MB，一次載好，換頁時不會閃 ---------- */
+function preloadImages() {
+  const urls = [CONFIG.bg, CONFIG.name, CONFIG.line, CONFIG.star];
+  CONFIG.questions.forEach((q) => {
+    urls.push(q.scene.img, q.yes.img, q.no.img);
+    if (q.bg) urls.push(q.bg);
+  });
+  urls.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = u; });
+}
+
+/* ---------- 把 YES / NO 的可點範圍對準設計稿 ---------- */
+function placeHit(btn, img, r) {
+  const pct = (v, total) => (v / total * 100).toFixed(4) + '%';
+  btn.style.left = pct(r.x, DESIGN_W);
+  btn.style.top = pct(r.y, DESIGN_H);
+  btn.style.width = pct(r.w, DESIGN_W);
+  btn.style.height = pct(r.h, DESIGN_H);
+  // 按下去縮小的中心點 = 這個框的正中央
+  img.style.transformOrigin = `${pct(r.x + r.w / 2, DESIGN_W)} ${pct(r.y + r.h / 2, DESIGN_H)}`;
 }
 
 /* ---------- 啟動 ---------- */
 $('#startTitle').textContent = CONFIG.title;
 $('#startLede').textContent = CONFIG.subtitle;
-buildTrip();
+el.nameImg.src = CONFIG.name;
+el.lineImg.src = CONFIG.line;
+el.star.src = CONFIG.star;
+placeHit(el.btnYes, el.qYes, HIT.yes);
+placeHit(el.btnNo, el.qNo, HIT.no);
+setTrip(0, true);
+document.addEventListener('touchstart', () => {}, { passive: true });   // 讓 iPhone 也能看到「按下去」的效果
+preloadImages();
 preloadFont();
 loadYouTubeApi();
 show('start');
