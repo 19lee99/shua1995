@@ -372,6 +372,9 @@ body{
    ════════════════════════════════════════════════ */
 const VIDEO = { url: 'https://www.youtube.com/shorts/mzCIC-BvVwU' };
 
+// YouTube 隱私強化模式：播放器改用 youtube-nocookie.com（玩家還沒互動前不會被放入追蹤用的 Cookie）
+const YT_HOST = 'https://www.youtube-nocookie.com';
+
 
 /* ── 設計稿圖片 ──
    所有圖片都放在 assets 資料夾，檔名固定，之後換圖只要「用同樣的檔名覆蓋」就好：
@@ -645,6 +648,7 @@ function stopPoll() { clearInterval(pollTimer); pollTimer = null; }
 window.onYouTubeIframeAPIReady = () => {
   apiReady = true;
   player = new YT.Player('yt', {
+    host: YT_HOST,
     width: '100%',
     height: '100%',
     playerVars: {
