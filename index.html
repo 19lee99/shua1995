@@ -48,6 +48,7 @@ body{
   aspect-ratio:9/16;
   container-type:size;
   overflow:hidden;
+  overflow:clip;        /* 超出畫面的部分直接裁掉，連程式也捲不動（放大的背景不會把畫面推歪） */
   isolation:isolate;
   color:#fff;
   background:#0b0d12;   /* 背景圖還沒載入時的底色 */
@@ -192,6 +193,43 @@ body{
 .answers.picked .choice-img{opacity:.3}                                   /* 選完：沒選的淡掉 */
 .answers.picked .choice-img.is-picked{opacity:1;transform:none;filter:none}
 
+/* ───────── 開場情境（問題 1 之前的三張圖卡） ───────── */
+#stage-intro .canvas{overflow:hidden;overflow:clip}   /* 背景放大平移時，超出的部分不外漏 */
+.intro-black{position:absolute;inset:0;background:#000}   /* 黑底：第二卡直接用它，也墊在有透明邊緣的背景下面 */
+.intro-bg{object-fit:cover;opacity:0;transition:opacity .6s ease;transform-origin:50% 50%;will-change:transform,opacity}
+.intro-bg.on{opacity:1}
+/* 背景緩慢往右：圖片先放大一點點，再慢慢平移（放大倍率、距離、秒數在 INTRO_PAN 設定） */
+.intro-bg.pan{animation:introPan var(--pan-s,14s) linear forwards}
+@keyframes introPan{
+  from{transform:translateX(calc(var(--pan-d,4.5%) * -1)) scale(var(--pan-z,1.1))}
+  to{transform:translateX(var(--pan-d,4.5%)) scale(var(--pan-z,1.1))}
+}
+.intro-lines{position:absolute;inset:0;transition:opacity .4s ease}
+.intro-lines.out{opacity:0}
+.intro-line{opacity:0}
+.intro-line.fade{transition:opacity var(--line-fade,1400ms) ease}   /* 只有設定 fade 的文字會淡入，其他是直接出現 */
+.intro-line.on{opacity:1}
+.intro-line img{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
+}
+.intro-line img.end{opacity:0}
+/* 「下一步」按鈕：沿用 YES / NO 的設計語言（白色虛線框、深色半透明底、細字、字距拉開） */
+.intro-actions{position:relative;z-index:1;display:grid;justify-items:center;padding:0 0 5cqw}   /* 要疊在圖卡上面，按鈕才看得到、點得到 */
+.intro-next{
+  appearance:none;-webkit-appearance:none;cursor:pointer;touch-action:manipulation;
+  width:46cqw;min-height:14.5cqw;padding:0 4cqw;
+  border:.45cqw dashed #fff;border-radius:3.4cqw;
+  background:rgba(17,10,14,.55);color:#fff;
+  font:inherit;font-size:5.2cqw;letter-spacing:.5em;text-indent:.5em;   /* text-indent 抵銷最後一字多出的字距，文字才會置中 */
+  opacity:0;visibility:hidden;transform:translateY(2cqw);
+  transition:opacity .6s ease,transform .6s ease,background .2s ease,visibility 0s linear .6s;
+}
+.intro-next.show{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.intro-next.show:active{transform:scale(.97);opacity:.7;transition-duration:.12s}   /* 按下去：略縮小、變暗 */
+@media (hover:hover){.intro-next.show:hover{background:rgba(255,255,255,.16)}}
+.intro-next:focus-visible{outline:.8cqw solid #fff;outline-offset:1cqw}
+
 /* ───────── 影片：整個 9:16 畫面滿版，看不到 YouTube 介面 ───────── */
 .video-layer{
   position:absolute;inset:0;z-index:1;
@@ -252,7 +290,9 @@ body{
 
 @media (prefers-reduced-motion:reduce){
   :root{--fade:1ms}
-  .hud-star,.choice-img,.btn,.video-bar{transition:none}
+  .hud-star,.choice-img,.btn,.video-bar,.intro-next{transition:none}
+  .intro-bg.pan{animation:none}
+  .intro-bg,.intro-lines,.intro-line.fade{transition-duration:1ms}
   .video-layer[data-loading="true"]::after{animation-duration:2.4s}
 }
 </style>
@@ -304,6 +344,21 @@ body{
       </div>
       <div class="actions">
         <button class="btn btn-gold btn-big" id="btnStart" type="button">開始</button>
+      </div>
+    </section>
+
+    <!-- 開場情境：問題 1 之前的三張圖卡（背景、文字、下一步） -->
+    <section class="stage" id="stage-intro" aria-label="開場情境">
+      <p class="sr-only" id="introText" tabindex="-1" aria-live="polite"></p>
+      <div class="canvas" aria-hidden="true">
+        <div class="intro-black"></div>
+        <img class="layer intro-bg" id="introBgA" alt="" decoding="async">
+        <img class="layer intro-bg" id="introBgB" alt="" decoding="async">
+        <div class="intro-lines" id="introLines"></div>
+      </div>
+      <div class="body"></div>
+      <div class="intro-actions">
+        <button class="intro-next" id="btnIntroNext" type="button">下一步</button>
       </div>
     </section>
 
@@ -401,6 +456,35 @@ const HIT = {
 const STAR_BASE_X = 85.5;
 
 const A = 'assets/';
+
+/* ── 開場情境（問題 1 之前的三張圖卡）──
+   每一卡：背景 → 文字出現 → 最後一行出現後等一下，跳出「下一步」。按下去就換下一卡，最後一卡按下去進入問題 1。
+   bg      背景圖；null 就是純黑底。pan: true 代表背景緩慢往右移動。
+   lines   這一卡的文字，依序出現；後面一行出現時，前一行會直接消失（兩行文字在設計稿裡是同一個位置）。
+             at    進入這一卡後幾毫秒出現（1000 = 1 秒）
+             fade  有填就是淡入，數字是淡入花幾毫秒；不填就是直接出現
+             end   （GIF 專用）打字動畫播完後，換成這張同樣畫面的靜態圖，GIF 才不會一直重播
+             gifMs （GIF 專用）GIF 出現後幾毫秒換成靜態圖（打字約 0.3 秒就打完了，預設 1000）
+   next    最後一行出現之後，再等幾毫秒才跳出「下一步」
+   text    給朗讀軟體用的文字，畫面上看不到 */
+const INTRO_PAN = { zoom: 1.1, distance: 4.5, seconds: 14 };   // 背景平移：放大倍率、左右各移動幾 %、花幾秒
+const INTRO = [
+  { text: '「今天要和朋友去韓國市集！」「不知道有沒有好吃的辣炒年糕？」',
+    bg: { img: A + 'intro1-bg.webp', pan: true },
+    lines: [ { img: A + 'intro1-text1.png', at: 600 },
+             { img: A + 'intro1-text2.png', at: 3400 } ],
+    next: 1800 },
+  { text: '有人輕拍了你的肩膀',
+    bg: null,
+    lines: [ { img: A + 'intro2-text1.png', at: 700, fade: 1600 } ],
+    next: 2200 },
+  { text: '「你好，我是 PLEDIS 的工作人員。」「你想成為偶像嗎？」',
+    bg: { img: A + 'intro3-bg.jpg' },
+    lines: [ { img: A + 'intro3-text1.png', at: 600 },
+             { img: A + 'intro3-text2.gif', end: A + 'intro3-text2-end.png', gifMs: 1000, at: 3400 } ],
+    next: 1800 }
+];
+
 const CONFIG = {
   title: '如果那天\n你上了飛機',
   subtitle: '五個選擇，一段練習生到出道的旅程。',
@@ -422,7 +506,7 @@ const CONFIG = {
      starX：這一題星星要停在進度線的哪個 x 位置（設計稿像素） */
   questions: [
     {
-      video: VIDEO, starX: 85,                                   // ← Q1 前的影片
+      starX: 85, bg: A + 'intro3-bg.jpg',                        // ← Q1 前改成開場圖卡（見 INTRO）；背景用第 3 張圖卡的背景
       scene: { img: A + 'q1-scene.png', alt: '??歲的你 in 美國街道：我看著手上的名片，想了一想....' },
       yes: { img: A + 'q1-yes.png', alt: '一直都很想去韓國吃正宗的辣炒年糕，反正也不用付機票錢，去一趟好像也不吃虧',
              video: VIDEO, // ← Q1 選 Yes 之後的影片
@@ -483,7 +567,7 @@ const FADE = parseFloat(getComputedStyle(document.documentElement).getPropertyVa
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const stages = {
-  start: $('#stage-start'), video: $('#stage-video'), question: $('#stage-question'),
+  start: $('#stage-start'), intro: $('#stage-intro'), video: $('#stage-video'), question: $('#stage-question'),
   story: $('#stage-story'), result: $('#stage-result')
 };
 const el = {
@@ -519,7 +603,7 @@ async function show(name, prepare) {
   }
   if (!inTrip) setTrip(0, true);   // 進度線已淡出，星星趁看不到時瞬間回到起點
   if (prepare) prepare();
-  setBg(name === 'start' || name === 'result' ? CONFIG.bg : (CONFIG.questions[idx].bg || CONFIG.bg));
+  setBg(name === 'start' || name === 'result' || name === 'intro' ? CONFIG.bg : (CONFIG.questions[idx].bg || CONFIG.bg));
   const next = stages[name];
   next.classList.add('active');
   void next.offsetWidth;            // 讓瀏覽器先套用 display，淡入才會有動畫
@@ -557,7 +641,9 @@ function setTrip(i, instant) {
 function beginQuestion(i) {
   idx = i;
   const q = CONFIG.questions[i];
-  if (q.video) {
+  if (i === 0 && INTRO.length) {
+    show('intro', startIntro);          // 問題 1 之前先看三張情境圖卡
+  } else if (q.video) {
     // 在玩家「點擊」的同一個動作裡就開始播放，瀏覽器才最可能允許帶聲音自動播放
     prepareVideo(q.video);
     videoNext = 'question';
@@ -616,6 +702,112 @@ function restart() {
   if (busy) return;
   lastChoice = null;
   beginQuestion(0);
+}
+
+/* ════════════════════════════════════════════════
+   開場情境（問題 1 之前的三張圖卡）
+   ════════════════════════════════════════════════ */
+const introEl = {
+  lines: $('#introLines'), bgA: $('#introBgA'), bgB: $('#introBgB'),
+  next: $('#btnIntroNext'), text: $('#introText')
+};
+let introIdx = 0, introFront = null, introTimers = [], introPlays = 0;
+const introLater = (fn, ms) => introTimers.push(setTimeout(fn, ms));
+const clearIntro = () => { introTimers.forEach(clearTimeout); introTimers = []; };
+
+function makeImg(src, cls) {
+  const im = new Image();
+  im.alt = ''; im.decoding = 'async'; im.draggable = false;
+  if (cls) im.className = cls;
+  im.src = src;
+  return im;
+}
+
+/* 背景：兩層交叉淡入；bg 是 null 就淡成黑底；instant 為 true 時不做動畫（重新開始時用） */
+function setIntroBg(bg, instant) {
+  const layers = [introEl.bgA, introEl.bgB];
+  if (instant) layers.forEach((l) => { l.style.transition = 'none'; });
+  const next = introFront === introEl.bgA ? introEl.bgB : introEl.bgA;
+  if (bg) {
+    next.classList.remove('pan', 'on');
+    next.src = bg.img;
+    void next.offsetWidth;                       // 讓平移動畫每次都從頭開始
+    next.classList.toggle('pan', !!bg.pan);
+    next.classList.add('on');
+  }
+  if (introFront) introFront.classList.remove('on');
+  introFront = bg ? next : null;
+  if (instant) { void introEl.bgA.offsetWidth; layers.forEach((l) => { l.style.transition = ''; }); }
+}
+
+/* 放上一行文字（GIF 要「新建一個圖片元素」，打字動畫才會從頭播） */
+function addIntroLine(L) {
+  const wrap = document.createElement('div');
+  wrap.className = 'layer intro-line' + (L.fade ? ' fade' : '');
+  wrap.setAttribute('aria-hidden', 'true');
+  if (L.fade) wrap.style.setProperty('--line-fade', L.fade + 'ms');
+  let end = null;
+  if (L.end) { end = makeImg(L.end, 'end'); wrap.appendChild(end); }   // 墊在 GIF 底下的靜態圖，先看不到
+  const isGif = /\.gif$/i.test(L.img);
+  const main = makeImg(L.img + (isGif && introPlays > 0 ? '?r=' + introPlays : ''));   // 重玩時換個網址，確保 GIF 從頭播
+  wrap.appendChild(main);
+  introEl.lines.appendChild(wrap);
+  void wrap.offsetWidth;
+  wrap.classList.add('on');
+  if (end) {
+    // GIF 打完字後，換成同樣畫面的靜態圖：不會一直重播，也不會閃一下
+    introLater(() => {
+      end.style.opacity = 1;
+      requestAnimationFrame(() => main.remove());
+    }, L.gifMs || 1000);
+  }
+  return wrap;
+}
+
+function playIntroCard(k) {
+  introIdx = k;
+  const c = INTRO[k];
+  introEl.text.textContent = c.text;
+  introEl.next.classList.remove('show');
+  setIntroBg(c.bg);
+  let prev = null, lastAt = 0;
+  c.lines.forEach((L) => {
+    introLater(() => {
+      if (prev) prev.remove();                  // 後一行出現時，前一行直接消失
+      prev = addIntroLine(L);
+    }, L.at);
+    lastAt = Math.max(lastAt, L.at);
+  });
+  introLater(() => introEl.next.classList.add('show'), lastAt + (c.next || 1500));   // 最後一行出現後，跳出「下一步」
+}
+
+/* 進入開場（每次從頭開始都重播） */
+function startIntro() {
+  clearIntro();
+  introEl.lines.textContent = '';
+  introEl.lines.classList.remove('out');
+  introEl.next.classList.remove('show');
+  setIntroBg(null, true);                       // 清掉上次殘留的背景
+  introFront = null;
+  playIntroCard(0);
+}
+
+function onIntroNext() {
+  if (busy || !introEl.next.classList.contains('show')) return;
+  introEl.next.classList.remove('show');
+  clearIntro();
+  const k = introIdx + 1;
+  if (k >= INTRO.length) {                      // 三張都看完 → 接回問題 1
+    introPlays++;                               // 之後如果重玩，GIF 會換網址重新載入，確保從頭播
+    show('question', () => { setTrip(0); renderQuestion(0); });
+    return;
+  }
+  introEl.lines.classList.add('out');           // 文字淡出 → 換背景 → 下一張
+  introLater(() => {
+    introEl.lines.textContent = '';
+    introEl.lines.classList.remove('out');
+    playIntroCard(k);
+  }, 450);
 }
 
 /* ════════════════════════════════════════════════
@@ -784,6 +976,7 @@ function finishVideo() {
 /* ---------- 綁定事件 ---------- */
 $('#btnStart').addEventListener('click', () => { if (!busy) beginQuestion(0); });
 $('#btnSkip').addEventListener('click', finishVideo);
+introEl.next.addEventListener('click', onIntroNext);
 $('#btnYes').addEventListener('click', () => answer('yes'));
 $('#btnNo').addEventListener('click', () => answer('no'));
 $('#btnNext').addEventListener('click', afterStory);
@@ -802,7 +995,7 @@ $('#unmuteBtn').addEventListener('click', () => {
 function preloadFont() {
   if (!document.fonts || !document.fonts.load) return;
   const strs = [CONFIG.title, CONFIG.subtitle, CONFIG.clearTitle, CONFIG.ending,
-    'Yes No 開始 略過影片 繼續 重新選擇 你選了 點一下開啟聲音'];
+    'Yes No 開始 略過影片 繼續 重新選擇 你選了 點一下開啟聲音 下一步'];
   CONFIG.questions.forEach((q) => strs.push(q.yes.story, q.no.story));
   document.fonts.load('400 1em "Huninn"', strs.join('')).catch(() => {});
 }
@@ -813,6 +1006,10 @@ function preloadImages() {
   CONFIG.questions.forEach((q) => {
     urls.push(q.scene.img, q.yes.img, q.no.img);
     if (q.bg) urls.push(q.bg);
+  });
+  INTRO.forEach((c) => {                         // 開場圖卡（GIF 用原網址預先載入，第一次播放就不用等）
+    if (c.bg) urls.push(c.bg.img);
+    c.lines.forEach((L) => { urls.push(L.img); if (L.end) urls.push(L.end); });
   });
   urls.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = u; });
 }
@@ -837,6 +1034,12 @@ el.star.src = CONFIG.star;
 placeHit(el.btnYes, el.qYes, HIT.yes);
 placeHit(el.btnNo, el.qNo, HIT.no);
 setTrip(0, true);
+{ // 背景平移的設定值交給 CSS
+  const s = el.frame.style;
+  s.setProperty('--pan-z', INTRO_PAN.zoom);
+  s.setProperty('--pan-d', INTRO_PAN.distance + '%');
+  s.setProperty('--pan-s', INTRO_PAN.seconds + 's');
+}
 document.addEventListener('touchstart', () => {}, { passive: true });   // 讓 iPhone 也能看到「按下去」的效果
 preloadImages();
 preloadFont();
