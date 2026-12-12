@@ -76,8 +76,9 @@ body{
   overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
 }
 
-/* 頂部名稱：所有畫面都顯示 */
-.name-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+/* 頂部名稱浮水印：除了開始封面，所有畫面都一直壓在最上面 */
+.name-layer{position:absolute;inset:0;z-index:10;pointer-events:none;opacity:1;transition:opacity var(--fade) ease}
+.name-layer.off{opacity:0}
 
 /* 進度線＋星星：影片 / 題目 / 故事畫面才顯示；星星會沿著進度線跑到每題的位置 */
 .hud{
@@ -106,21 +107,20 @@ body{
 .body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:6cqw}
 .actions{display:grid;gap:4cqw;padding-top:4cqw}
 
-/* ───────── 開始畫面 ───────── */
-.emblem{
-  align-self:center;
-  width:24cqw;height:24cqw;border-radius:50%;
-  display:grid;place-items:center;
-  background:var(--gold);color:var(--gold-ink);
-  box-shadow:0 1.6cqw 0 var(--gold-deep);
+/* ───────── 開始封面：主標 → 副標（由左遮罩到右）→ 按鈕，依序出現 ─────────
+   時間與位置都在 JS 的 COVER 設定；這裡只負責動畫的樣子 */
+#stage-start .cover-title,#stage-start .cover-btn{opacity:0}
+#stage-start .cover-sub{clip-path:inset(0 var(--wipe-hide-r,74%) 0 var(--wipe-hide-l,26%))}
+#stage-start.cover-play .cover-title{animation:coverFade var(--cv-title-ms,900ms) ease-out var(--cv-title-at,300ms) both}
+#stage-start.cover-play .cover-sub{animation:coverWipe var(--cv-sub-ms,1300ms) cubic-bezier(.4,0,.2,1) var(--cv-sub-at,1300ms) both}
+#stage-start.cover-play .cover-btn{animation:coverFade var(--cv-btn-ms,600ms) ease-out var(--cv-btn-at,2800ms) both}
+@keyframes coverFade{from{opacity:0}to{opacity:1}}
+@keyframes coverWipe{
+  from{clip-path:inset(0 var(--wipe-hide-r,74%) 0 var(--wipe-hide-l,26%))}
+  to{clip-path:inset(0 var(--wipe-hide-l,26%) 0 var(--wipe-hide-l,26%))}
 }
-.emblem svg{width:13cqw;height:13cqw;fill:currentColor;transform:rotate(45deg)}
-.title{
-  font-size:11cqw;line-height:1.15;
-  text-align:center;white-space:pre-line;
-  text-shadow:0 .9cqw 0 var(--bg-deep),0 1.8cqw 2.6cqw rgba(0,0,0,.35);
-}
-.lede{font-size:4cqw;line-height:1.5;text-align:center;color:rgba(255,255,255,.85)}
+#stage-start .cover-btn{position:absolute;inset:0}
+#stage-start .cover-btn .hit:disabled{pointer-events:none}
 
 /* ───────── 題目面板（知識王式：大面板＋大按鈕） ───────── */
 .panel{
@@ -214,21 +214,12 @@ body{
   pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
 }
 .intro-line img.end{opacity:0}
-/* 「下一步」按鈕：沿用 YES / NO 的設計語言（白色虛線框、深色半透明底、細字、字距拉開） */
-.intro-actions{position:relative;z-index:1;display:grid;justify-items:center;padding:0 0 5cqw}   /* 要疊在圖卡上面，按鈕才看得到、點得到 */
-.intro-next{
-  appearance:none;-webkit-appearance:none;cursor:pointer;touch-action:manipulation;
-  width:46cqw;min-height:14.5cqw;padding:0 4cqw;
-  border:.45cqw dashed #fff;border-radius:3.4cqw;
-  background:rgba(17,10,14,.55);color:#fff;
-  font:inherit;font-size:5.2cqw;letter-spacing:.5em;text-indent:.5em;   /* text-indent 抵銷最後一字多出的字距，文字才會置中 */
-  opacity:0;visibility:hidden;transform:translateY(2cqw);
-  transition:opacity .6s ease,transform .6s ease,background .2s ease,visibility 0s linear .6s;
+/* NEXT 按鈕：你設計的圖（next.png）＋看不見的點擊範圍（位置在 JS 的 NEXT_HIT）。最後一行文字出現後才淡入 */
+.intro-next-wrap{
+  opacity:0;visibility:hidden;
+  transition:opacity .6s ease,visibility 0s linear .6s;
 }
-.intro-next.show{opacity:1;visibility:visible;transform:none;transition-delay:0s}
-.intro-next.show:active{transform:scale(.97);opacity:.7;transition-duration:.12s}   /* 按下去：略縮小、變暗 */
-@media (hover:hover){.intro-next.show:hover{background:rgba(255,255,255,.16)}}
-.intro-next:focus-visible{outline:.8cqw solid #fff;outline-offset:1cqw}
+.intro-next-wrap.show{opacity:1;visibility:visible;transition-delay:0s}
 
 /* ───────── 影片：整個 9:16 畫面滿版，看不到 YouTube 介面 ───────── */
 .video-layer{
@@ -290,8 +281,11 @@ body{
 
 @media (prefers-reduced-motion:reduce){
   :root{--fade:1ms}
-  .hud-star,.choice-img,.btn,.video-bar,.intro-next{transition:none}
+  .hud-star,.choice-img,.btn,.video-bar,.intro-next-wrap{transition:none}
   .intro-bg.pan{animation:none}
+  #stage-start .cover-title,#stage-start .cover-btn{opacity:1}
+  #stage-start.cover-play .cover-title,#stage-start.cover-play .cover-sub,#stage-start.cover-play .cover-btn{animation:none}
+  #stage-start .cover-sub{clip-path:none}
   .intro-bg,.intro-lines,.intro-line.fade{transition-duration:1ms}
   .video-layer[data-loading="true"]::after{animation-duration:2.4s}
 }
@@ -335,15 +329,15 @@ body{
 
     <!-- 開始 -->
     <section class="stage" id="stage-start">
-      <div class="body">
-        <div class="emblem" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
+      <h1 class="sr-only" id="startTitle" tabindex="-1"></h1>
+      <p class="sr-only" id="startLede"></p>
+      <div class="canvas">
+        <img class="layer cover-title" id="coverTitle" alt="" aria-hidden="true" decoding="async">
+        <img class="layer cover-sub" id="coverSub" alt="" aria-hidden="true" decoding="async">
+        <div class="cover-btn" id="coverBtn">
+          <button class="hit" id="btnStart" type="button" aria-label="開始（GOGO!）" disabled></button>
+          <img class="layer choice-img" id="coverBtnImg" alt="" aria-hidden="true" decoding="async">
         </div>
-        <h1 class="title" id="startTitle" tabindex="-1"></h1>
-        <p class="lede" id="startLede"></p>
-      </div>
-      <div class="actions">
-        <button class="btn btn-gold btn-big" id="btnStart" type="button">開始</button>
       </div>
     </section>
 
@@ -356,9 +350,9 @@ body{
         <img class="layer intro-bg" id="introBgB" alt="" decoding="async">
         <div class="intro-lines" id="introLines"></div>
       </div>
-      <div class="body"></div>
-      <div class="intro-actions">
-        <button class="intro-next" id="btnIntroNext" type="button">下一步</button>
+      <div class="canvas intro-next-wrap" id="introNext">
+        <button class="hit" id="btnIntroNext" type="button" aria-label="下一步（NEXT）"></button>
+        <img class="layer choice-img" id="introNextImg" alt="" aria-hidden="true" decoding="async">
       </div>
     </section>
 
@@ -452,6 +446,20 @@ const HIT = {
   no:  { x: 165, y: 1597, w: 776, h: 193 }
 };
 
+// 封面「GOGO!」按鈕、情境「NEXT」按鈕的可點範圍（設計稿像素，已在圖片外多留一圈，手指比較好點）
+const COVER_HIT = { x: 314, y: 1451, w: 453, h: 181 };
+const NEXT_HIT  = { x: 313, y: 1644, w: 453, h: 181 };
+
+/* ── 開始封面動畫（單位：毫秒；1000 = 1 秒）──
+   順序：主標淡入 → 副標由左遮罩到右 → 按鈕淡入
+   at   從畫面出現後等多久才開始    ms   動畫花多久
+   副標的 x0、x1 是副標文字在設計稿裡的左右邊界（像素），遮罩只在這段範圍移動，速度才會平均 */
+const COVER = {
+  title: { at: 300,  ms: 900 },
+  sub:   { at: 1300, ms: 1300, x0: 297, x1: 784 },
+  btn:   { at: 2800, ms: 600 }
+};
+
 // 星星：progress-star.png 裡星星中心點的 x 位置
 const STAR_BASE_X = 85.5;
 
@@ -486,13 +494,16 @@ const INTRO = [
 ];
 
 const CONFIG = {
-  title: '如果那天\n你上了飛機',
-  subtitle: '五個選擇，一段練習生到出道的旅程。',
+  title: '少年の夢',
+  subtitle: 'You decide where the story goes.',
   clearTitle: '恭喜通關',
   ending: '有夢想沒夢想，\n你們都是完整的人。',
 
   // 預設背景。之後想讓某一題換背景，在那一題加 bg: A + 'bg-q2.jpg' 就好
   bg: A + 'bg-all.jpg',
+  coverBg: A + 'cover-bg.jpg',          // 開始封面專用背景
+  cover: { title: A + 'cover-title.png', sub: A + 'cover-sub.png', btn: A + 'cover-btn.png' },
+  next: A + 'next.png',                 // 情境圖卡的 NEXT 按鈕
   name: A + 'name.png',
   line: A + 'progress-line.png',
   star: A + 'progress-star.png',
@@ -506,7 +517,8 @@ const CONFIG = {
      starX：這一題星星要停在進度線的哪個 x 位置（設計稿像素） */
   questions: [
     {
-      starX: 85, bg: A + 'intro3-bg.jpg',                        // ← Q1 前改成開場圖卡（見 INTRO）；背景用第 3 張圖卡的背景
+      starX: 85, bg: A + 'intro3-bg.jpg',
+      hit: { yes: { x: 148, y: 1336, w: 808, h: 222 }, no: { x: 148, y: 1590, w: 808, h: 222 } },   // Q1 新版 YES / NO 框的位置                        // ← Q1 前改成開場圖卡（見 INTRO）；背景用第 3 張圖卡的背景
       scene: { img: A + 'q1-scene.png', alt: '??歲的你 in 美國街道：我看著手上的名片，想了一想....' },
       yes: { img: A + 'q1-yes.png', alt: '一直都很想去韓國吃正宗的辣炒年糕，反正也不用付機票錢，去一趟好像也不吃虧',
              video: VIDEO, // ← Q1 選 Yes 之後的影片
@@ -595,6 +607,7 @@ async function show(name, prepare) {
   busy = true;
   const inTrip = TRIP_STAGES.includes(name);
   el.hud.classList.toggle('show', inTrip);
+  el.nameImg.classList.toggle('off', name === 'start');   // 名字浮水印：只有封面不顯示
   el.frame.classList.toggle('mode-video', name === 'video');   // 影片層與舊畫面同時淡入／淡出
   if (current) {
     current.classList.remove('visible');
@@ -603,7 +616,10 @@ async function show(name, prepare) {
   }
   if (!inTrip) setTrip(0, true);   // 進度線已淡出，星星趁看不到時瞬間回到起點
   if (prepare) prepare();
-  setBg(name === 'start' || name === 'result' || name === 'intro' ? CONFIG.bg : (CONFIG.questions[idx].bg || CONFIG.bg));
+  setBg(name === 'start' ? CONFIG.coverBg
+      : name === 'result' || name === 'intro' ? CONFIG.bg
+      : (CONFIG.questions[idx].bg || CONFIG.bg));
+  if (name === 'start') stages.start.classList.add('cover-play');   // 開始封面動畫
   const next = stages[name];
   next.classList.add('active');
   void next.offsetWidth;            // 讓瀏覽器先套用 display，淡入才會有動畫
@@ -657,6 +673,9 @@ function renderQuestion(i) {
   el.qScene.src = q.scene.img;
   el.qYes.src = q.yes.img;
   el.qNo.src = q.no.img;
+  const h = q.hit || HIT;                                      // 這題沒有自己的位置，就用預設的 HIT
+  placeHit(el.btnYes, el.qYes, h.yes);
+  placeHit(el.btnNo, el.qNo, h.no);
   el.qText.textContent = q.scene.alt;                         // 給朗讀軟體用，畫面上看不到
   el.btnYes.setAttribute('aria-label', 'Yes：' + q.yes.alt);
   el.btnNo.setAttribute('aria-label', 'No：' + q.no.alt);
@@ -709,7 +728,7 @@ function restart() {
    ════════════════════════════════════════════════ */
 const introEl = {
   lines: $('#introLines'), bgA: $('#introBgA'), bgB: $('#introBgB'),
-  next: $('#btnIntroNext'), text: $('#introText')
+  next: $('#introNext'), text: $('#introText')
 };
 let introIdx = 0, introFront = null, introTimers = [], introPlays = 0;
 const introLater = (fn, ms) => introTimers.push(setTimeout(fn, ms));
@@ -976,7 +995,7 @@ function finishVideo() {
 /* ---------- 綁定事件 ---------- */
 $('#btnStart').addEventListener('click', () => { if (!busy) beginQuestion(0); });
 $('#btnSkip').addEventListener('click', finishVideo);
-introEl.next.addEventListener('click', onIntroNext);
+$('#btnIntroNext').addEventListener('click', onIntroNext);
 $('#btnYes').addEventListener('click', () => answer('yes'));
 $('#btnNo').addEventListener('click', () => answer('no'));
 $('#btnNext').addEventListener('click', afterStory);
@@ -1002,7 +1021,8 @@ function preloadFont() {
 
 /* ---------- 預先載入圖片：全部加起來不到 1MB，一次載好，換頁時不會閃 ---------- */
 function preloadImages() {
-  const urls = [CONFIG.bg, CONFIG.name, CONFIG.line, CONFIG.star];
+  const urls = [CONFIG.bg, CONFIG.coverBg, CONFIG.cover.title, CONFIG.cover.sub, CONFIG.cover.btn, CONFIG.next,
+                CONFIG.name, CONFIG.line, CONFIG.star];
   CONFIG.questions.forEach((q) => {
     urls.push(q.scene.img, q.yes.img, q.no.img);
     if (q.bg) urls.push(q.bg);
@@ -1028,14 +1048,29 @@ function placeHit(btn, img, r) {
 /* ---------- 啟動 ---------- */
 $('#startTitle').textContent = CONFIG.title;
 $('#startLede').textContent = CONFIG.subtitle;
+$('#coverTitle').src = CONFIG.cover.title;
+$('#coverSub').src = CONFIG.cover.sub;
+$('#coverBtnImg').src = CONFIG.cover.btn;
+$('#introNextImg').src = CONFIG.next;
+placeHit($('#btnStart'), $('#coverBtnImg'), COVER_HIT);
+placeHit($('#btnIntroNext'), $('#introNextImg'), NEXT_HIT);
 el.nameImg.src = CONFIG.name;
 el.lineImg.src = CONFIG.line;
 el.star.src = CONFIG.star;
 placeHit(el.btnYes, el.qYes, HIT.yes);
 placeHit(el.btnNo, el.qNo, HIT.no);
 setTrip(0, true);
-{ // 背景平移的設定值交給 CSS
+{ // 背景平移、封面動畫的設定值交給 CSS
   const s = el.frame.style;
+  const pc = (v) => (v / DESIGN_W * 100).toFixed(3) + '%';
+  const m = 16;                                           // 副標左右各多留一點，文字邊緣的光暈才不會被切掉
+  s.setProperty('--wipe-hide-l', pc(COVER.sub.x0 - m));   // 遮罩起點（左邊界）
+  s.setProperty('--wipe-hide-r', pc(DESIGN_W - COVER.sub.x0 + m));
+  s.setProperty('--cv-title-at', COVER.title.at + 'ms'); s.setProperty('--cv-title-ms', COVER.title.ms + 'ms');
+  s.setProperty('--cv-sub-at', COVER.sub.at + 'ms');     s.setProperty('--cv-sub-ms', COVER.sub.ms + 'ms');
+  s.setProperty('--cv-btn-at', COVER.btn.at + 'ms');     s.setProperty('--cv-btn-ms', COVER.btn.ms + 'ms');
+  // 按鈕要等它開始出現才能點（看不到的按鈕不該被按到）
+  setTimeout(() => { $('#btnStart').disabled = false; }, COVER.btn.at + COVER.btn.ms / 2);
   s.setProperty('--pan-z', INTRO_PAN.zoom);
   s.setProperty('--pan-d', INTRO_PAN.distance + '%');
   s.setProperty('--pan-s', INTRO_PAN.seconds + 's');
