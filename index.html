@@ -493,6 +493,39 @@ const INTRO = [
     next: 1800 }
 ];
 
+/* ── Q1 選擇之後的情境圖卡（用法和上面的 INTRO 一樣，另外多了這幾個設定）──
+   sfx       這一卡一開始就播放的音效；按下 NEXT 離開這一卡時淡出
+   bg.fadeIn      背景淡入花幾毫秒（預設 600）
+   bg.fadeOutAt   進入這一卡後幾毫秒，背景開始淡出（不填就不淡出）
+   bg.fadeOut     背景淡出花幾毫秒（預設 1500）
+   nextAt    NEXT 出現的時間（進入這一卡後幾毫秒）；沒有文字的卡用這個，有文字的卡用 next
+   lines 的 fade：有填就是淡入；如果後面還有下一行，前一行會用同樣的時間淡出 */
+const SFX_PLANE = A + 'sfx-plane.mp3';
+const Q1_YES_CARDS = [
+  { text: '前往韓國',
+    bg: { img: A + 'yes1-bg.webp' },
+    sfx: SFX_PLANE,
+    lines: [ { img: A + 'yes1-text.png', at: 1200, fade: 1800 } ],
+    next: 2200 }
+];
+const Q1_NO_CARDS = [
+  { text: '「拒絕星探後，我努力考上大學。」「終於和媽媽約好一起去韓國玩。」',
+    bg: { img: A + 'no1-school-bg.jpg', pan: true },
+    lines: [ { img: A + 'no1-school-text1.png', at: 600 },
+             { img: A + 'no1-school-text2.png', at: 3400 } ],
+    next: 1800 },
+  { text: '飛機起飛的畫面',
+    bg: { img: A + 'no1-plane-bg.jpg', fadeIn: 1800, fadeOutAt: 4200, fadeOut: 2400 },
+    sfx: SFX_PLANE,
+    lines: [],
+    nextAt: 7000 },
+  { text: '「聽說他們是準備出道的新人。」「如果當初答應星探，我是不是也有機會站在這裡？」',
+    bg: { img: A + 'no1-street-bg.jpg' },
+    lines: [ { img: A + 'no1-street-text1.png', at: 700, fade: 1400 },
+             { img: A + 'no1-street-text2.png', at: 3600, fade: 1600 } ],
+    next: 2000 }
+];
+
 const CONFIG = {
   title: '少年の夢',
   subtitle: 'You decide where the story goes.',
@@ -517,18 +550,18 @@ const CONFIG = {
      starX：這一題星星要停在進度線的哪個 x 位置（設計稿像素） */
   questions: [
     {
-      starX: 85, bg: A + 'intro3-bg.jpg',
-      hit: { yes: { x: 148, y: 1336, w: 808, h: 222 }, no: { x: 148, y: 1590, w: 808, h: 222 } },   // Q1 新版 YES / NO 框的位置                        // ← Q1 前改成開場圖卡（見 INTRO）；背景用第 3 張圖卡的背景
+      starX: 85, bg: A + 'intro3-bg.jpg',                        // ← Q1 前是開場圖卡（見 INTRO）；背景用最後一張圖卡的背景
+      hit: { yes: { x: 148, y: 1336, w: 808, h: 222 }, no: { x: 148, y: 1590, w: 808, h: 222 } },   // Q1 新版 YES / NO 框的位置
       scene: { img: A + 'q1-scene.png', alt: '??歲的你 in 美國街道：我看著手上的名片，想了一想....' },
       yes: { img: A + 'q1-yes.png', alt: '一直都很想去韓國吃正宗的辣炒年糕，反正也不用付機票錢，去一趟好像也不吃虧',
-             video: VIDEO, // ← Q1 選 Yes 之後的影片
+             cards: Q1_YES_CARDS,   // ← Q1 選 Yes 之後：1 張圖卡，結束後接 Q2（不再有影片和故事頁）
              story: '想著免費的機票和沒去過的韓國，雖然沒有關注kpop，但還是想去，於是踏上前往韓國的旅程...' },
       no:  { img: A + 'q1-no.png', alt: '雖然對音樂也很有興趣，但我完全不懂Kpop偶像，還是算了吧',
-             video: VIDEO, // ← Q1 選 No 之後的影片
+             cards: Q1_NO_CARDS,    // ← Q1 選 No 之後：3 張圖卡，結束後接結局
              story: '雖然有免費機票很心動，自己對當偶像沒興趣，繼續認真讀書考大學。' }
     },
     {
-      video: VIDEO, starX: 321,                                  // ← Q2 前的影片
+      starX: 321,                                                // ← Q2 前不放影片：Q1 選 Yes 的圖卡結束後直接進 Q2
       scene: { img: A + 'q2-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：您好，我想過了，我決定....' },
       yes: { img: A + 'q2-yes.png', alt: '我想留下來當練習生！',
              video: VIDEO, // ← Q2 選 Yes 之後的影片
@@ -617,9 +650,13 @@ async function show(name, prepare) {
   if (!inTrip) setTrip(0, true);   // 進度線已淡出，星星趁看不到時瞬間回到起點
   if (prepare) prepare();
   setBg(name === 'start' ? CONFIG.coverBg
-      : name === 'result' || name === 'intro' ? CONFIG.bg
-      : (CONFIG.questions[idx].bg || CONFIG.bg));
-  if (name === 'start') stages.start.classList.add('cover-play');   // 開始封面動畫
+      : name === 'result' ? CONFIG.bg
+      : (CONFIG.questions[idx].bg || CONFIG.bg));   // 情境圖卡底下先換成 Q1 的背景，離開圖卡進 Q1 時就不會閃出最初那張背景
+  if (name === 'start') {                                      // 開始封面動畫（重新開始時也會重播）
+    stages.start.classList.remove('cover-play');
+    void stages.start.offsetWidth;
+    stages.start.classList.add('cover-play');
+  }
   const next = stages[name];
   next.classList.add('active');
   void next.offsetWidth;            // 讓瀏覽器先套用 display，淡入才會有動畫
@@ -694,7 +731,10 @@ function answer(choice) {
   el.answers.classList.add('picked');                 // 選中的維持清楚，沒選的淡掉
   (choice === 'yes' ? el.qYes : el.qNo).classList.add('is-picked');
   const branch = CONFIG.questions[idx][choice];
-  if (branch.video) {
+  if (branch.cards) {
+    primeSfx();                                               // 趁玩家點擊的這一下，讓手機允許之後自動播放音效
+    show('intro', () => startCards(branch.cards, afterStory));   // 圖卡播完 → 下一題，或結局
+  } else if (branch.video) {
     // 選完馬上播放這一題的「選擇影片」，播完或略過後才進入故事頁
     prepareVideo(branch.video);
     videoNext = 'story';
@@ -720,7 +760,10 @@ function afterStory() {
 function restart() {
   if (busy) return;
   lastChoice = null;
-  beginQuestion(0);
+  idx = 0;
+  clearIntro();
+  stopSfx(0);
+  show('start', armStartButton);                              // 結局的「重新選擇」→ 回到開始封面
 }
 
 /* ════════════════════════════════════════════════
@@ -731,6 +774,7 @@ const introEl = {
   next: $('#introNext'), text: $('#introText')
 };
 let introIdx = 0, introFront = null, introTimers = [], introPlays = 0;
+let cardList = INTRO, cardDone = null;         // 目前播放的一組圖卡，與播完之後要做的事
 const introLater = (fn, ms) => introTimers.push(setTimeout(fn, ms));
 const clearIntro = () => { introTimers.forEach(clearTimeout); introTimers = []; };
 
@@ -749,12 +793,13 @@ function setIntroBg(bg, instant) {
   const next = introFront === introEl.bgA ? introEl.bgB : introEl.bgA;
   if (bg) {
     next.classList.remove('pan', 'on');
+    next.style.transitionDuration = (bg.fadeIn || 600) + 'ms';
     next.src = bg.img;
     void next.offsetWidth;                       // 讓平移動畫每次都從頭開始
     next.classList.toggle('pan', !!bg.pan);
     next.classList.add('on');
   }
-  if (introFront) introFront.classList.remove('on');
+  if (introFront) { introFront.style.transitionDuration = '600ms'; introFront.classList.remove('on'); }
   introFront = bg ? next : null;
   if (instant) { void introEl.bgA.offsetWidth; layers.forEach((l) => { l.style.transition = ''; }); }
 }
@@ -785,23 +830,35 @@ function addIntroLine(L) {
 
 function playIntroCard(k) {
   introIdx = k;
-  const c = INTRO[k];
+  const c = cardList[k];
   introEl.text.textContent = c.text;
   introEl.next.classList.remove('show');
   setIntroBg(c.bg);
+  if (c.sfx) playSfx(c.sfx);
+  if (c.bg && c.bg.fadeOutAt != null) {         // 背景漸進、漸隱
+    const layer = introFront;
+    introLater(() => { layer.style.transitionDuration = (c.bg.fadeOut || 1500) + 'ms'; layer.classList.remove('on'); }, c.bg.fadeOutAt);
+  }
   let prev = null, lastAt = 0;
   c.lines.forEach((L) => {
     introLater(() => {
-      if (prev) prev.remove();                  // 後一行出現時，前一行直接消失
+      if (prev) {                               // 後一行出現時，前一行消失：有設淡入的就一起淡出，否則直接消失
+        const old = prev;
+        if (L.fade) { old.style.setProperty('--line-fade', L.fade + 'ms'); old.classList.remove('on'); setTimeout(() => old.remove(), L.fade + 100); }
+        else old.remove();
+      }
       prev = addIntroLine(L);
     }, L.at);
     lastAt = Math.max(lastAt, L.at);
   });
-  introLater(() => introEl.next.classList.add('show'), lastAt + (c.next || 1500));   // 最後一行出現後，跳出「下一步」
+  const nextAt = c.nextAt != null ? c.nextAt : lastAt + (c.next || 1500);   // 跳出「NEXT」的時間
+  introLater(() => introEl.next.classList.add('show'), nextAt);
 }
 
-/* 進入開場（每次從頭開始都重播） */
-function startIntro() {
+/* 開始播放一組圖卡；全部播完（最後一張按下 NEXT）後執行 done */
+function startCards(list, done) {
+  cardList = list;
+  cardDone = done;
   clearIntro();
   introEl.lines.textContent = '';
   introEl.lines.classList.remove('out');
@@ -811,14 +868,24 @@ function startIntro() {
   playIntroCard(0);
 }
 
+/* 進入開場（每次從頭開始都重播）：三張圖卡播完 → 問題 1 */
+function startIntro() {
+  startCards(INTRO, () => {
+    introPlays++;                               // 之後如果重玩，GIF 會換網址重新載入，確保從頭播
+    show('question', () => { setTrip(0); renderQuestion(0); });
+  });
+}
+
 function onIntroNext() {
   if (busy || !introEl.next.classList.contains('show')) return;
   introEl.next.classList.remove('show');
   clearIntro();
+  stopSfx(500);                                 // 音效淡出
   const k = introIdx + 1;
-  if (k >= INTRO.length) {                      // 三張都看完 → 接回問題 1
-    introPlays++;                               // 之後如果重玩，GIF 會換網址重新載入，確保從頭播
-    show('question', () => { setTrip(0); renderQuestion(0); });
+  if (k >= cardList.length) {                   // 這一組圖卡看完了
+    const done = cardDone;
+    cardDone = null;
+    if (done) done();
     return;
   }
   introEl.lines.classList.add('out');           // 文字淡出 → 換背景 → 下一張
@@ -827,6 +894,41 @@ function onIntroNext() {
     introEl.lines.classList.remove('out');
     playIntroCard(k);
   }, 450);
+}
+
+/* ---------- 音效（只在玩家自己的瀏覽器裡播放，不連網、不記錄任何東西） ---------- */
+const sfx = new Audio();
+sfx.preload = 'auto';
+function primeSfx() {
+  // 手機（尤其 iPhone）只允許「玩家點擊的當下」開始播放；先靜音播一下，之後同一個播放器就能自動播放
+  try {
+    sfx.src = SFX_PLANE;
+    sfx.muted = true;
+    const r = sfx.play();
+    const back = () => { try { sfx.pause(); sfx.currentTime = 0; } catch (e) {} sfx.muted = false; };
+    if (r && r.then) r.then(back).catch(() => { sfx.muted = false; }); else back();
+  } catch (e) { sfx.muted = false; }
+}
+function playSfx(src) {
+  try {
+    sfx.muted = false;
+    sfx.volume = 1;
+    if (!sfx.src.endsWith(src)) sfx.src = src;
+    sfx.currentTime = 0;
+    const r = sfx.play();
+    if (r && r.catch) r.catch(() => {});        // 瀏覽器不讓播就算了，遊戲照常進行
+  } catch (e) {}
+}
+function stopSfx(ms) {
+  const v0 = sfx.volume, t0 = performance.now();
+  const end = () => { try { sfx.pause(); sfx.currentTime = 0; sfx.volume = 1; } catch (e) {} };
+  if (!ms) { end(); return; }
+  (function step() {                            // 在 ms 毫秒內把音量慢慢降到 0 再停
+    const k = (performance.now() - t0) / ms;
+    if (k >= 1 || sfx.paused) { end(); return; }
+    try { sfx.volume = Math.max(0, v0 * (1 - k)); } catch (e) {}
+    requestAnimationFrame(step);
+  })();
 }
 
 /* ════════════════════════════════════════════════
@@ -1027,10 +1129,12 @@ function preloadImages() {
     urls.push(q.scene.img, q.yes.img, q.no.img);
     if (q.bg) urls.push(q.bg);
   });
-  INTRO.forEach((c) => {                         // 開場圖卡（GIF 用原網址預先載入，第一次播放就不用等）
+  const lists = [INTRO];                         // 開場圖卡與各題選擇後的圖卡（GIF 用原網址預先載入，第一次播放就不用等）
+  CONFIG.questions.forEach((q) => { if (q.yes.cards) lists.push(q.yes.cards); if (q.no.cards) lists.push(q.no.cards); });
+  lists.forEach((list) => list.forEach((c) => {
     if (c.bg) urls.push(c.bg.img);
     c.lines.forEach((L) => { urls.push(L.img); if (L.end) urls.push(L.end); });
-  });
+  }));
   urls.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = u; });
 }
 
@@ -1043,6 +1147,14 @@ function placeHit(btn, img, r) {
   btn.style.height = pct(r.h, DESIGN_H);
   // 按下去縮小的中心點 = 這個框的正中央
   img.style.transformOrigin = `${pct(r.x + r.w / 2, DESIGN_W)} ${pct(r.y + r.h / 2, DESIGN_H)}`;
+}
+
+/* 封面的 GOGO! 按鈕要等它開始出現才能點（看不到的按鈕不該被按到） */
+let startTimer = 0;
+function armStartButton() {
+  $('#btnStart').disabled = true;
+  clearTimeout(startTimer);
+  startTimer = setTimeout(() => { $('#btnStart').disabled = false; }, COVER.btn.at + COVER.btn.ms / 2);
 }
 
 /* ---------- 啟動 ---------- */
@@ -1069,8 +1181,6 @@ setTrip(0, true);
   s.setProperty('--cv-title-at', COVER.title.at + 'ms'); s.setProperty('--cv-title-ms', COVER.title.ms + 'ms');
   s.setProperty('--cv-sub-at', COVER.sub.at + 'ms');     s.setProperty('--cv-sub-ms', COVER.sub.ms + 'ms');
   s.setProperty('--cv-btn-at', COVER.btn.at + 'ms');     s.setProperty('--cv-btn-ms', COVER.btn.ms + 'ms');
-  // 按鈕要等它開始出現才能點（看不到的按鈕不該被按到）
-  setTimeout(() => { $('#btnStart').disabled = false; }, COVER.btn.at + COVER.btn.ms / 2);
   s.setProperty('--pan-z', INTRO_PAN.zoom);
   s.setProperty('--pan-d', INTRO_PAN.distance + '%');
   s.setProperty('--pan-s', INTRO_PAN.seconds + 's');
@@ -1079,6 +1189,8 @@ document.addEventListener('touchstart', () => {}, { passive: true });   // 讓 i
 preloadImages();
 preloadFont();
 loadYouTubeApi();
+armStartButton();
+sfx.src = SFX_PLANE;                            // 先把音效載進來，之後播放才不會等
 show('start');
 })();
 </script>
