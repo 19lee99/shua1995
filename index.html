@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>如果那天你上了飛機 · 互動問答遊戲</title>
 <meta name="description" content="五個選擇，一段練習生到出道的旅程。有夢想沒夢想，你們都是完整的人。">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#000000">
 <!-- 字體：Huninn 粉圓（繁體圓體，Google Fonts，免費可商用） -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,7 +31,7 @@ html,body{height:100%}
 body{
   font-family:var(--font);
   font-synthesis:none;   /* 不讓瀏覽器自動加粗 */
-  background:#0a0d2e;
+  background:#000;
   display:grid;place-items:center;
   min-height:100vh;min-height:100dvh;
   overflow:hidden;overscroll-behavior:none;
@@ -51,7 +51,7 @@ body{
   overflow:clip;        /* 超出畫面的部分直接裁掉，連程式也捲不動（放大的背景不會把畫面推歪） */
   isolation:isolate;
   color:#fff;
-  background:#0b0d12;   /* 背景圖還沒載入時的底色 */
+  background:#000;   /* 背景圖還沒載入時的底色（純黑） */
 }
 @media (min-aspect-ratio:5/8){
   .frame{border-radius:24px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
@@ -237,7 +237,7 @@ body{
 .video-layer[data-veil="off"] .veil{opacity:0;transition:opacity .25s ease}
 .scrim{
   position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(to bottom,rgba(8,10,36,.6) 0,transparent 24%,transparent 70%,rgba(8,10,36,.65) 100%);
+  background:linear-gradient(to bottom,rgba(0,0,0,.6) 0,transparent 24%,transparent 70%,rgba(0,0,0,.65) 100%);
 }
 .video-bar{position:absolute;left:0;bottom:0;height:1.1cqw;width:0;background:var(--gold);transition:width .2s linear}
 .video-layer[data-loading="true"]::after{
@@ -275,7 +275,7 @@ body{
 }
 .video-msg{
   font-size:4cqw;line-height:1.5;
-  background:rgba(8,10,36,.78);padding:5cqw 6cqw;border-radius:5cqw;
+  background:rgba(0,0,0,.78);padding:5cqw 6cqw;border-radius:5cqw;
 }
 .play-btn:focus-visible,.unmute-btn:focus-visible{outline:.8cqw solid #fff;outline-offset:1cqw}
 
@@ -488,6 +488,7 @@ const INTRO = [
     next: 2200 },
   { text: '「你好，我是 PLEDIS 的工作人員。」「你想成為偶像嗎？」',
     bg: { img: A + 'intro3-bg.jpg' },
+    under: true,
     lines: [ { img: A + 'intro3-text1.png', at: 600 },
              { img: A + 'intro3-text2.gif', end: A + 'intro3-text2-end.png', gifMs: 1000, at: 3400 } ],
     next: 1800 }
@@ -515,14 +516,14 @@ const Q1_NO_CARDS = [
              { img: A + 'no1-school-text2.png', at: 3400 } ],
     next: 1800 },
   { text: '飛機起飛的畫面',
-    bg: { img: A + 'no1-plane-bg.jpg', fadeIn: 1800, fadeOutAt: 4200, fadeOut: 2400 },
+    bg: { img: A + 'no1-plane-bg.jpg', fadeIn: 1800 },
     sfx: SFX_PLANE,
     lines: [],
-    nextAt: 7000 },
+    nextAt: 4200 },
   { text: '「聽說他們是準備出道的新人。」「如果當初答應星探，我是不是也有機會站在這裡？」',
     bg: { img: A + 'no1-street-bg.jpg' },
     lines: [ { img: A + 'no1-street-text1.png', at: 700, fade: 1400 },
-             { img: A + 'no1-street-text2.png', at: 3600, fade: 1600 } ],
+             { img: A + 'no1-street-text2.png', at: 3600 } ],
     next: 2000 }
 ];
 
@@ -649,9 +650,10 @@ async function show(name, prepare) {
   }
   if (!inTrip) setTrip(0, true);   // 進度線已淡出，星星趁看不到時瞬間回到起點
   if (prepare) prepare();
-  setBg(name === 'start' ? CONFIG.coverBg
+  if (name === 'intro') clearBg();                 // 情境圖卡底下是純黑；最後一張圖卡的背景完全出現後，才會偷偷換成 Q1 的背景（見 under）
+  else setBg(name === 'start' ? CONFIG.coverBg
       : name === 'result' ? CONFIG.bg
-      : (CONFIG.questions[idx].bg || CONFIG.bg));   // 情境圖卡底下先換成 Q1 的背景，離開圖卡進 Q1 時就不會閃出最初那張背景
+      : (CONFIG.questions[idx].bg || CONFIG.bg));
   if (name === 'start') {                                      // 開始封面動畫（重新開始時也會重播）
     stages.start.classList.remove('cover-play');
     void stages.start.offsetWidth;
@@ -670,6 +672,12 @@ async function show(name, prepare) {
 
 /* ---------- 背景（兩層交叉淡入） ---------- */
 let bgUrl = '', bgFront = null;
+function clearBg() {
+  bgUrl = '';
+  el.bgA.classList.remove('on');
+  el.bgB.classList.remove('on');
+  bgFront = null;
+}
 function setBg(url) {
   if (!url || url === bgUrl) return;
   bgUrl = url;
@@ -835,6 +843,7 @@ function playIntroCard(k) {
   introEl.next.classList.remove('show');
   setIntroBg(c.bg);
   if (c.sfx) playSfx(c.sfx);
+  if (c.under) introLater(() => setBg(CONFIG.questions[0].bg), 1200);   // 這張背景完全出現後，底下偷偷換成 Q1 的背景（同一張圖），離開這卡進 Q1 時不會閃
   if (c.bg && c.bg.fadeOutAt != null) {         // 背景漸進、漸隱
     const layer = introFront;
     introLater(() => { layer.style.transitionDuration = (c.bg.fadeOut || 1500) + 'ms'; layer.classList.remove('on'); }, c.bg.fadeOutAt);
