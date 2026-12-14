@@ -202,7 +202,7 @@ body{
 /* 背景緩慢往右：圖片先放大一點點，再慢慢平移（放大倍率、距離、秒數在 INTRO_PAN 設定） */
 .intro-bg.pan{animation:introPan var(--pan-s,14s) linear forwards}
 /* 橫向的圖（例如 4:3）放大到滿高、再由左掃到右：圖的寬度、起訖位置、秒數都在 JS 的 bg.sweep 設定 */
-.intro-bg.sweep{inset:auto;left:0;top:0;width:var(--sw-w,237%);height:100%;object-fit:fill;animation:introSweep var(--sw-s,9s) var(--sw-ease,cubic-bezier(.25,.5,.5,1)) forwards}   /* 一開始就動得比較快，最後慢慢停 */
+.intro-bg.sweep{inset:auto;left:0;top:0;width:var(--sw-w,237%);height:100%;object-fit:fill;animation:introSweep var(--sw-s,9s) ease-in-out forwards}
 @keyframes introSweep{from{transform:translateX(var(--sw-from,0%))}to{transform:translateX(var(--sw-to,-57%))}}
 @keyframes introPan{
   from{transform:translateX(calc(var(--pan-d,4.5%) * -1)) scale(var(--pan-z,1.1))}
@@ -491,7 +491,7 @@ const A = 'assets/';
 const INTRO_PAN = { zoom: 1.1, distance: 4.5, seconds: 14 };   // 背景平移：放大倍率、左右各移動幾 %、花幾秒
 const INTRO = [
   { text: '「今天要和朋友去韓國市集！」「不知道有沒有好吃的辣炒年糕？」',
-    bg: { img: A + 'intro1-bg.webp', pan: true, fadeIn: 0 },
+    bg: { img: A + 'intro1-bg.webp', pan: true },
     lines: [ { img: A + 'intro1-text1.png', at: 600 },
              { img: A + 'intro1-text2.png', at: 3400 } ],
     next: 1800 },
@@ -545,9 +545,9 @@ const Q1_NO_CARDS = [
    freeze     最後一卡專用：按下 NEXT 時背景定住不動，直接接到問題（背景、文字都不換） */
 const Q2_INTRO = [
   { text: '「這是美國的知秀，大家好好照顧他」',
-    bg: { img: A + 'q2-door-bg.jpg', fadeIn: 400 },
+    bg: { img: A + 'q2-door-bg.jpg', fadeIn: 900 },
     sfx: A + 'q2-door-sfx.mp3',
-    lines: [ { img: A + 'q2-door-text.png', at: 250 } ],
+    lines: [ { img: A + 'q2-door-text.png', at: 900 } ],
     next: 1800 },
   { text: '空間不大，卻擠滿了男孩。每個人看起來都很疲憊，但眼神卻好像都在發光。',
     bg: { img: A + 'q2-room-bg.jpg', fadeIn: 900, sweep: { w: 2560, seconds: 10 } },
@@ -682,7 +682,6 @@ let heldStage = null;   // 留在底下當背景的畫面（Q2 前的辦公室�
 async function show(name, prepare, opts) {
   if (busy) return;
   const hold = !!(opts && opts.hold);
-  const instant = !!(opts && opts.instant);   // 直接切換，不淡出也不淡入
   busy = true;
   const inTrip = TRIP_STAGES.includes(name);
   el.hud.classList.toggle('show', inTrip);
@@ -693,10 +692,9 @@ async function show(name, prepare, opts) {
   if (current && hold) {
     heldStage = current;                  // 不淡出：舊畫面留著當背景，新畫面直接疊上去
   } else if (current) {
-    if (instant) current.style.transition = 'none';
     current.classList.remove('visible');
     if (held) held.classList.remove('visible');
-    if (!instant) await wait(FADE);
+    await wait(FADE);
     current.classList.remove('active');
     if (held) { held.classList.remove('active'); resetIntro(); }
   }
@@ -712,15 +710,15 @@ async function show(name, prepare, opts) {
     stages.start.classList.add('cover-play');
   }
   const next = stages[name];
-  if (hold || instant) next.style.transition = 'none';   // 接續畫面／直接切換：直接出現，不淡入
+  if (hold) next.style.transition = 'none';   // 接續畫面：直接出現，不淡入
   next.classList.add('active');
   void next.offsetWidth;            // 讓瀏覽器先套用 display，淡入才會有動畫
   next.classList.add('visible');
-  if (hold || instant) { void next.offsetWidth; next.style.transition = ''; if (current) current.style.transition = ''; }
+  if (hold) { void next.offsetWidth; next.style.transition = ''; }
   current = next;
   const focusTarget = next.querySelector('[tabindex="-1"]');
   if (focusTarget) focusTarget.focus({ preventScroll: true });
-  if (!instant) await wait(FADE);
+  await wait(FADE);
   busy = false;
 }
 
@@ -757,9 +755,9 @@ function beginQuestion(i) {
   idx = i;
   const q = CONFIG.questions[i];
   if (i === 0 && INTRO.length) {
-    show('intro', startIntro, { instant: true });          // 問題 1 之前先看三張情境圖卡（封面直接切過去，不淡入淡出）
+    show('intro', startIntro);          // 問題 1 之前先看三張情境圖卡
   } else if (q.intro) {
-    show('intro', () => startCards(q.intro, () => holdToQuestion(i)), { instant: true });   // 題目前的情境圖卡，播完直接接題目
+    show('intro', () => startCards(q.intro, () => holdToQuestion(i)));   // 題目前的情境圖卡，播完直接接題目
   } else if (q.video) {
     // 在玩家「點擊」的同一個動作裡就開始播放，瀏覽器才最可能允許帶聲音自動播放
     prepareVideo(q.video);
@@ -884,7 +882,7 @@ function setIntroBg(bg, instant) {
   if (bg) {
     next.classList.remove('pan', 'sweep', 'on');
     next.style.animationPlayState = '';
-    next.style.transitionDuration = (bg.fadeIn != null ? bg.fadeIn : 600) + 'ms';
+    next.style.transitionDuration = (bg.fadeIn || 600) + 'ms';
     next.src = bg.img;
     if (bg.sweep) {                              // 橫向的圖由左掃到右
       const w = bg.sweep.w / DESIGN_W, dist = ((1 - 1 / w) * 100).toFixed(3) + '%';
@@ -892,7 +890,6 @@ function setIntroBg(bg, instant) {
       next.style.setProperty('--sw-from', bg.sweep.reverse ? '-' + dist : '0%');
       next.style.setProperty('--sw-to', bg.sweep.reverse ? '0%' : '-' + dist);
       next.style.setProperty('--sw-s', (bg.sweep.seconds || 9) + 's');
-      next.style.setProperty('--sw-ease', bg.sweep.ease || 'cubic-bezier(.25,.5,.5,1)');
     }
     void next.offsetWidth;                       // 讓平移動畫每次都從頭開始
     next.classList.toggle('pan', !!bg.pan);
@@ -945,7 +942,7 @@ function playIntroCard(k) {
     introLater(() => {
       if (prev) {                               // 後一行出現時，前一行消失：有設淡入的就一起淡出，否則直接消失
         const old = prev;
-        if (L.fade) { old.style.setProperty('--line-fade', L.fade + 'ms'); old.classList.add('fade'); old.classList.remove('on'); setTimeout(() => old.remove(), L.fade + 100); }
+        if (L.fade) { old.style.setProperty('--line-fade', L.fade + 'ms'); old.classList.remove('on'); setTimeout(() => old.remove(), L.fade + 100); }
         else old.remove();
       }
       prev = addIntroLine(L);
@@ -1021,9 +1018,7 @@ function primeSfx() {
     if (r && r.then) r.then(back).catch(() => { sfx.muted = false; }); else back();
   } catch (e) { sfx.muted = false; }
 }
-let sfxFade = 0;                                 // 淡出進行中的編號：新的音效一開始播，舊的淡出就作廢（不然會把新音效也關掉）
 function playSfx(src) {
-  sfxFade++;
   try {
     sfx.muted = false;
     sfx.volume = 1;
@@ -1034,13 +1029,11 @@ function playSfx(src) {
   } catch (e) {}
 }
 function stopSfx(ms) {
-  const id = ++sfxFade;
   const v0 = sfx.volume, t0 = performance.now();
   const end = () => { try { sfx.pause(); sfx.currentTime = 0; sfx.volume = 1; } catch (e) {} };
   if (!ms) { end(); return; }
   (function step() {                            // 在 ms 毫秒內把音量慢慢降到 0 再停
     const k = (performance.now() - t0) / ms;
-    if (id !== sfxFade) return;
     if (k >= 1 || sfx.paused) { end(); return; }
     try { sfx.volume = Math.max(0, v0 * (1 - k)); } catch (e) {}
     requestAnimationFrame(step);
