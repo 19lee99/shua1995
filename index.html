@@ -776,6 +776,62 @@ const Q4_NO_CARDS = [
     next: 2400 }
 ];
 
+/* ── Q5 問題前的情境（4 張）── */
+const Q5_INTRO = [
+  { text: '獎盃',
+    bg: { img: A + 'q5-1-bg.jpg', sweep: { w: 2559, seconds: 8, to: 0.6 } },   // 4:3 的圖，由左掃到 60%（獎盃左到右）；想掃更多就加大 to
+    lines: [ { img: A + 'q5-1-text.png', at: 1200, fade: 1400 } ],
+    next: 2400 },
+  { text: '軍白期',
+    bg: { video: A + 'q5-2-bg.mp4' },
+    lines: [ { img: A + 'q5-2-text1.png', at: 100 },
+             { img: A + 'q5-2-text2.png', at: 1400 } ],   // 1400ms = 影片熔接（畫面變換）的中間，文字在這時換
+    next: 1600 },
+  { text: '黑畫面',
+    bg: null,
+    lines: [ { img: A + 'q5-3-text.png', at: 800, fade: 2600 } ],
+    next: 2400 },
+  { text: '團體',
+    bg: { img: A + 'q5-4-bg.jpg', zoom: { to: 1.12, seconds: 12 } },
+    lines: [ { img: A + 'q5-4-text1.png', at: 800, fade: 1300 },
+             { img: A + 'q5-4-text2.png', at: 3800, fade: 1300 } ],
+    next: 2400,
+    freeze: true }
+];
+const Q5_YES_CARDS = [
+  { text: '演戲',
+    bg: { img: A + 'q5y-1-bg.jpg', zoom: { to: 1.12, seconds: 12 } },
+    lines: [ { img: A + 'q5y-1-text.png', at: 800, fade: 1500 } ],
+    next: 2400 },
+  { text: '錄音室',
+    bg: { img: A + 'q5y-2-bg.jpg', pan: true },
+    lines: [ { img: A + 'q5y-2-text.png', at: 800, fade: 1500 } ],
+    next: 2400 },
+  { text: '團體',
+    bg: { img: A + 'q5y-3-bg.jpg', zoom: { to: 1.12, seconds: 12 } },
+    lines: [ { img: A + 'q5y-3-text1.png', at: 700 },
+             { img: A + 'q5y-3-text2.png', at: 3500, fade: 1300 },
+             { img: A + 'q5y-3-text3.png', at: 5800, fade: 1300, stack: true } ],   // 文字2 漸入完、隔 1 秒文字3 漸入
+    next: 2600 }
+];
+const Q5_NO_CARDS = [
+  { text: '舞台',
+    bg: { img: A + 'q5n-1-bg.jpg', fadeIn: 3000, zoom: { to: 1.12, seconds: 12 } },
+    lines: [ { img: A + 'q5n-1-text.png', at: 1500, fade: 1600 } ],
+    next: 2400 },
+  { text: '吉他',
+    bg: { img: A + 'q5n-2-bg.jpg', zoom: { to: 1.12, seconds: 12 } },
+    lines: [ { img: A + 'q5n-2-text1.png', at: 800, fade: 1300 },
+             { img: A + 'q5n-2-text2.png', at: 3800, fade: 1300 } ],
+    next: 2400 },
+  { text: '黑畫面',
+    bg: null,
+    lines: [ { img: A + 'q5n-3-text1.png', at: 700, fade: 2200 },
+             { img: A + 'q5n-3-text2.png', at: 3800, fade: 2200 },
+             { img: A + 'q5n-3-text3.png', at: 6900, fade: 2200 } ],
+    next: 2600 }
+];
+
 const CONFIG = {
   title: '少年の夢',
   subtitle: 'You decide where the story goes.',
@@ -827,7 +883,7 @@ const CONFIG = {
       starX: 555.5, bg: A + 'q3-8-bg.jpg',                       // ← Q3 前是 8 張情境圖卡（見 Q3_INTRO）；背景沿用最後一張（辦公室）
       intro: Q3_INTRO, holdShift: 210,
       hit: { yes: { x: 148, y: 1336, w: 808, h: 222 }, no: { x: 148, y: 1590, w: 808, h: 222 } },                           // ← holdShift：題目文字要往上滑多少；之後換新的題目圖要重新對（目前用舊的題目圖）
-      scene: { img: A + 'q3-8-text2.png', alt: '??歲的你 in 韓國Pledis辦公室：「這次真的很快就有出道機會了，你們再堅持一下好嗎」' },
+      scene: { img: A + 'q3-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：「這次真的很快就有出道機會了，你們再堅持一下好嗎」' },
       yes: { img: A + 'q3-yes.png', alt: '都努力這麼久了，現在回美國也只是回去讀書，再相信公司一次吧',
              cards: Q3_YES_CARDS,   // ← Q3 選 Yes 之後：4 張圖卡，結束後接 Q4
              story: '都辛苦這麼久了，就該出道了對吧' },
@@ -839,7 +895,7 @@ const CONFIG = {
       starX: 789, bg: 'black',                                   // ← Q4 前是 5 張情境圖卡（見 Q4_INTRO）；問題的背景是黑畫面
       intro: Q4_INTRO, holdShift: 186,
       hit: { yes: { x: 148, y: 1336, w: 808, h: 222 }, no: { x: 148, y: 1590, w: 808, h: 222 } }, holdBgFade: 900,          // ← holdBgFade：進題目時背景淡成黑畫面（毫秒）
-      scene: { img: A + 'q4-5-text3.png', alt: '??歲的你 in 韓國Pledis辦公室：「Q444444 潘加油你會寫完的！」' },
+      scene: { img: A + 'q4-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：「Q444444 潘加油你會寫完的！」' },
       yes: { img: A + 'q4-yes.png', alt: 'Q4444444的YESSSSSSSSS 先隨便打一個東西',
              cards: Q4_YES_CARDS,   // ← Q4 選 Yes 之後：3 張圖卡，結束後接 Q5
              story: '我們其實做得還不錯吧，也捨不得成員跟克拉，我們就繼續往下走吧' },
@@ -848,13 +904,15 @@ const CONFIG = {
              story: '我還有其他事情想做，我選擇離開去其他公司自行發展' }
     },
     {
-      video: VIDEO, starX: 999,                                  // ← Q5 前的影片
-      scene: { img: A + 'q5-scene.png', alt: '??歲的你 in 韓國Pledis辦公室：「Q55555 最後一個了啦」' },
-      yes: { img: A + 'q5-yes.png', alt: 'Q5555555的YESSSSSSSSS 啊哈哈哈哈哈哈耶你好啊',
-             video: VIDEO, // ← Q5 選 Yes 之後的影片
+      starX: 996.5, bg: 'black',                                  // ← Q5 前是 4 張情境圖卡（見 Q5_INTRO）；問題的背景是黑畫面
+      intro: Q5_INTRO, holdShift: 210, holdBgFade: 900,
+      hit: { yes: { x: 148, y: 1336, w: 808, h: 222 }, no: { x: 148, y: 1590, w: 808, h: 222 } },
+      scene: { img: A + 'q5-scene.png', alt: '??歲的你：（Q5 問題文字）' },
+      yes: { img: A + 'q5-yes.png', alt: 'Q5 的 YES',
+             cards: Q5_YES_CARDS,   // ← Q5 選 Yes 之後：3 張圖卡，結束後接「恭喜通關」
              story: '廢話！我們當然繼續往下走吧' },
-      no:  { img: A + 'q5-no.png', alt: 'Q5的NOOOOOOOOOOOOOO 隨便打個東西給你',
-             video: VIDEO, // ← Q5 選 No 之後的影片
+      no:  { img: A + 'q5-no.png', alt: 'Q5 的 NO',
+             cards: Q5_NO_CARDS,    // ← Q5 選 No 之後：3 張圖卡，結束後接結局
              story: '恩..我有自己的規劃了' }
     }
   ]
@@ -912,7 +970,7 @@ async function show(name, prepare, opts) {
     current.classList.remove('active');
     if (held) { held.classList.remove('active'); resetIntro(); }
   }
-  if (!inTrip) setTrip(0, true);   // 進度線已淡出，星星趁看不到時瞬間回到起點
+  if (!inTrip) setTrip(name === 'start' || name === 'result' ? 0 : Math.max(0, idx - 1), true);   // 進度線已淡出：回到封面／結局才讓星星回起點；情境圖卡期間星星停在前一題的位置，進題目時從那裡移到新位置
   if (prepare) prepare();
   if (name === 'intro') clearBg();                 // 情境圖卡底下是純黑；最後一張圖卡的背景完全出現後，才會偷偷換成 Q1 的背景（見 under）
   else if (name !== 'start' && name !== 'result' && CONFIG.questions[idx].bg === 'black') clearBg();   // 這題的背景是黑畫面
